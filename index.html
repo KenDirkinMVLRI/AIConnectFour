@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Connect Four Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --board-bg: #1e40af; /* blue-800 */
+            --cell-bg: #1f2937;  /* gray-800 */
+            --player1-color: #ef4444; /* red-500 */
+            --player2-color: #facc15; /* yellow-400 */
+            --font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            background-color: var(--board-bg);
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+        }
+
+        .column {
+            display: grid;
+            grid-template-rows: repeat(6, 1fr);
+            gap: 8px;
+        }
+
+        .cell {
+            background-color: var(--cell-bg);
+            border-radius: 50%;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+        
+        .column:hover .cell:not(.player1):not(.player2) {
+            transform: scale(1.05);
+            cursor: pointer;
+        }
+
+        .player1, .player2 {
+            transform: scale(0);
+            animation: dropPiece 0.4s ease-out forwards;
+        }
+
+        .player1 {
+            background-color: var(--player1-color);
+        }
+
+        .player2 {
+            background-color: var(--player2-color);
+        }
+
+        .winning-cell {
+            animation: pulse-win 1.5s infinite;
+        }
+
+        @keyframes dropPiece {
+            0% { transform: translateY(-300%) scale(0.5); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        @keyframes pulse-win {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            50% { transform: scale(1.1); box-shadow: 0 0 10px 10px rgba(255, 255, 255, 0); }
+        }
+        
+        .action-button {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .action-button:active {
+            transform: scale(0.95);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="w-full max-w-4xl mx-auto flex flex-col lg:flex-row items-center justify-center gap-8">
+        
+        <!-- Left Panel: Controls & Info -->
+        <div class="w-full lg:w-1/4 flex flex-col items-center gap-4 order-2 lg:order-1 text-center">
+            <h1 class="text-3xl font-bold text-blue-400">AI Connect Four</h1>
+            <div id="status-message" class="text-xl font-semibold h-12 flex items-center justify-center bg-gray-800 rounded-lg w-full px-4">
+                Let's begin!
+            </div>
+
+            <!-- Player Info -->
+            <div class="flex justify-around w-full mt-4">
+                <div class="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-red-500" id="player1-indicator">
+                    <span class="font-bold">Player 1</span>
+                    <div class="w-8 h-8 rounded-full" style="background-color: var(--player1-color);"></div>
+                    <div class="text-sm text-center">
+                        <div>True: A</div>
+                        <div>False: S</div>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-gray-600" id="player2-indicator">
+                    <span class="font-bold">Player 2</span>
+                    <div class="w-8 h-8 rounded-full" style="background-color: var(--player2-color);"></div>
+                    <div class="text-sm text-center">
+                        <div>True: K</div>
+                        <div>False: L</div>
+                    </div>
+                </div>
+            </div>
+             <button id="reset-button" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg shadow-md w-full">
+                New Game
+            </button>
+        </div>
+
+        <!-- Center Panel: Game Board & Quiz -->
+        <div class="w-full max-w-md lg:max-w-lg flex flex-col items-center gap-4 order-1 lg:order-2">
+            <!-- Quiz Display -->
+            <div class="bg-gray-800 p-4 rounded-lg w-full text-center shadow-lg min-h-[120px] flex items-center justify-center">
+                <p id="quiz-statement" class="text-lg font-medium">Welcome! A question will appear here. The first to spot a misconception gets to move!</p>
+            </div>
+            
+            <!-- Game Board -->
+            <div id="game-board" class="w-full"></div>
+        </div>
+
+    </div>
+
+    <!-- On-screen buttons positioned absolutely for touch displays -->
+    <div class="fixed bottom-0 left-0 w-full flex justify-between p-4 lg:hidden">
+        <div class="flex gap-2">
+            <button id="p1-true-button" class="action-button bg-green-600 hover:bg-green-700 text-white font-bold text-lg py-3 px-6 rounded-lg shadow-xl">
+                True
+            </button>
+            <button id="p1-false-button" class="action-button bg-red-600 hover:bg-red-700 text-white font-bold text-lg py-3 px-6 rounded-lg shadow-xl">
+                False
+            </button>
+        </div>
+        <div class="flex gap-2">
+            <button id="p2-true-button" class="action-button bg-green-600 hover:bg-green-700 text-white font-bold text-lg py-3 px-6 rounded-lg shadow-xl">
+                True
+            </button>
+            <button id="p2-false-button" class="action-button bg-red-600 hover:bg-red-700 text-white font-bold text-lg py-3 px-6 rounded-lg shadow-xl">
+                False
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        const ROWS = 6;
+        const COLS = 7;
+
+        // DOM Elements
+        const gameBoard = document.getElementById('game-board');
+        const statusMessage = document.getElementById('status-message');
+        const quizStatement = document.getElementById('quiz-statement');
+        const p1Indicator = document.getElementById('player1-indicator');
+        const p2Indicator = document.getElementById('player2-indicator');
+        const resetButton = document.getElementById('reset-button');
+        const p1TrueButton = document.getElementById('p1-true-button');
+        const p1FalseButton = document.getElementById('p1-false-button');
+        const p2TrueButton = document.getElementById('p2-true-button');
+        const p2FalseButton = document.getElementById('p2-false-button');
+
+        // Game State
+        let board = [];
+        let currentPlayer = 1;
+        let gameOver = false;
+        let quizActive = false;
+        let currentQuiz = null;
+
+        const aiFacts = [
+            { statement: "AI can learn and improve from experience without being explicitly programmed.", isMisconception: false },
+            { statement: "AI tools will replace all human jobs in the next 5 years.", isMisconception: true },
+            { statement: "AI is completely objective and free from all biases.", isMisconception: true },
+            { statement: "Machine learning is a subset of Artificial Intelligence.", isMisconception: false },
+            { statement: "AI can understand emotions and context just like a human.", isMisconception: true },
+            { statement: "AI is used in everyday applications like recommendation engines and virtual assistants.", isMisconception: false },
+            { statement: "An AI has to look like a robot to be considered an AI.", isMisconception: true },
+            { statement: "Deep learning models are inspired by the structure of the human brain.", isMisconception: false },
+            { statement: "AI can create original art, music, and literature.", isMisconception: false },
+            { statement: "Once an AI is built, it never needs to be updated or retrained.", isMisconception: true },
+            { statement: "AI-powered systems can help doctors diagnose diseases more accurately.", isMisconception: false },
+            { statement: "AI tools are only useful for tech companies and programmers.", isMisconception: true },
+            { statement: "Natural Language Processing (NLP) allows AI to understand human language.", isMisconception: false },
+            { statement: "AI is sentient and has consciousness.", isMisconception: true },
+            { statement: "Self-driving cars use AI to navigate roads and avoid obstacles.", isMisconception: false }
+        ];
+
+        // --- Game Initialization ---
+        function initializeGame() {
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            gameOver = false;
+            currentPlayer = 1;
+            gameBoard.innerHTML = '';
+            createBoard();
+            updatePlayerIndicator();
+            displayQuiz();
+        }
+
+        function createBoard() {
+            for (let c = 0; c < COLS; c++) {
+                const column = document.createElement('div');
+                column.classList.add('column');
+                column.dataset.col = c;
+                for (let r = 0; r < ROWS; r++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    column.appendChild(cell);
+                }
+                column.addEventListener('click', handleColumnClick);
+                gameBoard.appendChild(column);
+            }
+        }
+
+        // --- Quiz Logic ---
+        function displayQuiz() {
+            quizActive = true;
+            statusMessage.textContent = 'Is this statement True or False?';
+            let randomIndex;
+            do {
+                randomIndex = Math.floor(Math.random() * aiFacts.length);
+            } while (aiFacts[randomIndex] === currentQuiz); // Avoid repeating the same question
+            
+            currentQuiz = aiFacts[randomIndex];
+            quizStatement.textContent = currentQuiz.statement;
+        }
+
+        function handleQuizResponse(player, answer) { // answer is boolean: true for 'True', false for 'False'
+            if (!quizActive || gameOver) return;
+
+            quizActive = false;
+            const correctAnswer = !currentQuiz.isMisconception;
+
+            if (answer === correctAnswer) {
+                // Player was correct
+                currentPlayer = player;
+                statusMessage.textContent = `Player ${player} is correct! Your turn.`;
+                quizStatement.textContent = `Correct! The statement was ${correctAnswer ? 'true' : 'false'}.`;
+                updatePlayerIndicator();
+            } else {
+                // Player was incorrect, other player's turn
+                const otherPlayer = player === 1 ? 2 : 1;
+                currentPlayer = otherPlayer;
+                statusMessage.textContent = `Player ${player} was wrong! Player ${otherPlayer}'s turn.`;
+                quizStatement.textContent = `Incorrect! The statement was ${correctAnswer ? 'true' : 'false'}.`;
+                updatePlayerIndicator();
+            }
+        }
+
+        // --- Game Logic ---
+        function handleColumnClick(e) {
+            if (gameOver || quizActive) return;
+
+            const col = parseInt(e.currentTarget.dataset.col);
+            const row = findEmptyRow(col);
+
+            if (row !== -1) {
+                board[row][col] = currentPlayer;
+                animateDrop(row, col);
+
+                if (checkForWin(row, col)) {
+                    gameOver = true;
+                    statusMessage.textContent = `Player ${currentPlayer} Wins!`;
+                    highlightWinningCells(checkForWin(row, col));
+                } else if (isBoardFull()) {
+                    gameOver = true;
+                    statusMessage.textContent = "It's a Draw!";
+                } else {
+                    // Don't switch player, go to next quiz
+                    setTimeout(displayQuiz, 1000);
+                }
+            }
+        }
+        
+        function findEmptyRow(col) {
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (board[r][col] === 0) {
+                    return r;
+                }
+            }
+            return -1; // Column is full
+        }
+
+        function isBoardFull() {
+            return board.every(row => row.every(cell => cell !== 0));
+        }
+
+        function checkForWin(r, c) {
+            const player = board[r][c];
+
+            function checkDirection(dr, dc) {
+                let count = 0;
+                let line = [];
+                // Check in one direction
+                for (let i = 1; i < 4; i++) {
+                    const newR = r + i * dr;
+                    const newC = c + i * dc;
+                    if (newR >= 0 && newR < ROWS && newC >= 0 && newC < COLS && board[newR][newC] === player) {
+                        count++;
+                        line.push({r: newR, c: newC});
+                    } else {
+                        break;
+                    }
+                }
+                // Check in the opposite direction
+                for (let i = 1; i < 4; i++) {
+                    const newR = r - i * dr;
+                    const newC = c - i * dc;
+                    if (newR >= 0 && newR < ROWS && newC >= 0 && newC < COLS && board[newR][newC] === player) {
+                        count++;
+                        line.push({r: newR, c: newC});
+                    } else {
+                        break;
+                    }
+                }
+                if (count >= 3) {
+                    line.push({r, c});
+                    return line;
+                }
+                return null;
+            }
+
+            return checkDirection(0, 1) || // Horizontal
+                   checkDirection(1, 0) || // Vertical
+                   checkDirection(1, 1) || // Diagonal /
+                   checkDirection(1, -1);  // Diagonal \
+        }
+
+        // --- UI Updates & Animations ---
+        function updatePlayerIndicator() {
+            if (currentPlayer === 1) {
+                p1Indicator.classList.remove('border-gray-600');
+                p1Indicator.classList.add('border-red-500', 'shadow-lg');
+                p2Indicator.classList.add('border-gray-600');
+                p2Indicator.classList.remove('border-yellow-400', 'shadow-lg');
+            } else {
+                p2Indicator.classList.remove('border-gray-600');
+                p2Indicator.classList.add('border-yellow-400', 'shadow-lg');
+                p1Indicator.classList.add('border-gray-600');
+                p1Indicator.classList.remove('border-red-500', 'shadow-lg');
+            }
+        }
+        
+        function animateDrop(row, col) {
+            const cell = gameBoard.children[col].children[row];
+            cell.classList.add(`player${currentPlayer}`);
+        }
+
+        function highlightWinningCells(cells) {
+            cells.forEach(cellCoord => {
+                const cellEl = gameBoard.children[cellCoord.c].children[cellCoord.r];
+                cellEl.classList.add('winning-cell');
+            });
+        }
+
+
+        // --- Event Listeners ---
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            switch(key) {
+                // Player 1
+                case 'a': // True
+                    handleQuizResponse(1, true);
+                    break;
+                case 's': // False
+                    handleQuizResponse(1, false);
+                    break;
+                // Player 2
+                case 'k': // True
+                    handleQuizResponse(2, true);
+                    break;
+                case 'l': // False
+                    handleQuizResponse(2, false);
+                    break;
+            }
+        });
+
+        p1TrueButton.addEventListener('click', () => handleQuizResponse(1, true));
+        p1FalseButton.addEventListener('click', () => handleQuizResponse(1, false));
+        p2TrueButton.addEventListener('click', () => handleQuizResponse(2, true));
+        p2FalseButton.addEventListener('click', () => handleQuizResponse(2, false));
+        resetButton.addEventListener('click', initializeGame);
+
+
+        // Start the game
+        initializeGame();
+    </script>
+</body>
+</html>
+
